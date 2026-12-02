@@ -258,6 +258,7 @@ class WhooshSearchBackend(BaseSearchBackend):
 
         self.index = self.index.refresh()
         writer = AsyncWriter(self.index)
+        written = []  # documents already handed to the current writer
 
         for obj in iterable:
             try:
@@ -277,6 +278,11 @@ class WhooshSearchBackend(BaseSearchBackend):
                 try:
                     writer.update_document(**doc)
                 except Exception:
+                    # The error may have struck in the middle of the document,
+                    # leaving the writer half way through it: later documents
+                    # would be refused and committing could corrupt the index.
+                    writer.cancel()
+
                     if not self.silently_fail:
                         raise
 
@@ -287,6 +293,14 @@ class WhooshSearchBackend(BaseSearchBackend):
                         "Preparing object for update",
                         extra={"data": {"index": index, "object": get_identifier(obj)}},
                     )
+
+                    # Cancelling discarded the whole batch: write the documents
+                    # that had already gone in again, with a fresh writer.
+                    writer = AsyncWriter(self.index)
+                    for previous in written:
+                        writer.update_document(**previous)
+                else:
+                    written.append(doc)
 
         if len(iterable) > 0:
             # For now, commit no matter what, as we run into locking issues otherwise.
