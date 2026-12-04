@@ -60,3 +60,4 @@ repos:
     rev: v1.33.1
     hooks:
     - id: zizmor
+      args: [--persona=auditor]
