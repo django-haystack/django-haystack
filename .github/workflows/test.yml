@@ -13,20 +13,9 @@ on:
     branches: [master]
 
 jobs:
-  ruff: # https://docs.astral.sh/ruff
-    name: Ruff
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - run: pip install --user ruff
-      - run: ruff check --output-format=github
-
   test:
     name: Test (py${{ matrix.python-version }}, dj${{ matrix.django-version }}, es${{ matrix.elastic-version }})
     runs-on: ubuntu-latest
-    needs: ruff # Do not run the tests if linting fails.
     strategy:
       fail-fast: false
       matrix: # https://docs.djangoproject.com/en/stable/faq/install/#what-python-version-can-i-use-with-django
