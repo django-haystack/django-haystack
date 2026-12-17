@@ -2,11 +2,16 @@ import os
 import unittest
 from datetime import date, datetime, timedelta
 from decimal import Decimal
+from unittest.mock import patch
 
 from django.conf import settings
 from django.test import TestCase
 from django.test.utils import override_settings
-from whoosh.analysis import SpaceSeparatedTokenizer, SubstitutionFilter
+from whoosh.analysis import (
+    RegexTokenizer,
+    SpaceSeparatedTokenizer,
+    SubstitutionFilter,
+)
 from whoosh.fields import BOOLEAN, DATETIME, KEYWORD, NUMERIC, TEXT
 from whoosh.qparser import QueryParser
 
@@ -40,6 +45,19 @@ class WhooshMockSearchIndexWithSkipDocument(WhooshMockSearchIndex):
         if obj.author == "daniel3":
             raise SkipDocument
         return obj.author
+
+
+class FailingTokenizer(RegexTokenizer):
+    """Raises while a document is being written, for one particular value."""
+
+    def __call__(self, value, *args, **kwargs):
+        if value == "daniel3":
+            raise RuntimeError("analyzer failed")
+        return super().__call__(value, *args, **kwargs)
+
+
+class WhooshMockSearchIndexWithFailingDocument(WhooshMockSearchIndex):
+    name_failing = indexes.CharField(model_attr="author", analyzer=FailingTokenizer())
 
 
 class WhooshAnotherMockSearchIndex(indexes.SearchIndex, indexes.Indexable):
@@ -186,6 +204,33 @@ class WhooshSearchBackendTestCase(WhooshTestCase):
             [doc.fields()["id"] for doc in self.whoosh_search("*")],
             ["core.mockmodel.%s" % i for i in range(1, 24)],
         )
+
+    def _use_failing_index(self):
+        index = WhooshMockSearchIndexWithFailingDocument()
+        self.ui.build(indexes=[index])
+        self.sb.delete_index()  # rebuilds the schema with the failing field
+        return index
+
+    def test_update_with_a_document_failing_while_being_written(self):
+        index = self._use_failing_index()
+
+        with self.assertLogs("haystack", level="ERROR"):
+            self.sb.update(index, self.sample_objs)
+
+        # Every other document is indexed and the index can still be read.
+        self.raw_whoosh = self.sb.index
+        res = self.whoosh_search("*")
+        ids = [1, 2, 5, 6, 7, 8, 9, 11, 12, 14, 15, 18, 20, 21]
+        self.assertListEqual(
+            [doc.fields()["id"] for doc in res], ["core.mockmodel.%s" % i for i in ids]
+        )
+
+    def test_update_with_a_failing_document_and_silently_fail_off(self):
+        index = self._use_failing_index()
+
+        with patch.object(self.sb, "silently_fail", False):
+            with self.assertRaisesMessage(RuntimeError, "analyzer failed"):
+                self.sb.update(index, self.sample_objs)
 
     def test_update_with_SkipDocument_raised(self):
         self.sb.update(self.wmmidni, self.sample_objs)
