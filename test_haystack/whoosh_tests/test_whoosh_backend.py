@@ -1150,6 +1150,17 @@ class LiveWhooshSearchQuerySetTestCase(WhooshTestCase):
         self.assertEqual(sorted(results), [1, 2, 3])
         self.assertEqual(len(connections["whoosh"].queries), 1)
 
+    def test_load_all_stale_page_preserves_earlier_results(self):
+        self.sb.update(self.wmmi, self.sample_objs)
+        # Leave the final hit in the index after its database row is gone.
+        MockModel.objects.filter(pk=1).delete()
+        results = self.sqs.order_by("pub_date").load_all()
+
+        self.assertEqual([hit.pk for hit in results[:2]], [3, 2])
+        self.assertEqual(results[2:3], [])
+        self.assertEqual(results[0].pk, 3)
+        self.assertEqual(len(results), 2)
+
     def test_fill_cache(self):
         self.sb.update(self.wmmi, self.sample_objs)
 
