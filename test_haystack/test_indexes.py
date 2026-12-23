@@ -3,6 +3,7 @@ import queue
 import time
 from threading import Thread
 
+from django.db import models
 from django.test import TestCase
 
 from haystack import connections, indexes
@@ -757,6 +758,15 @@ class ModelWithManyToManyFieldModelSearchIndex(indexes.ModelSearchIndex):
 
 
 class ModelSearchIndexTestCase(TestCase):
+    def test_date_field_mapping(self):
+        self.assertIs(
+            indexes.index_field_from_django_field(models.DateField()), indexes.DateField
+        )
+        self.assertIs(
+            indexes.index_field_from_django_field(models.DateTimeField()),
+            indexes.DateTimeField,
+        )
+
     def setUp(self):
         super().setUp()
         self.sb = connections["default"].get_backend()

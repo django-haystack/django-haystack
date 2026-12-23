@@ -412,7 +412,9 @@ def index_field_from_django_field(f, default=CharField):
     """
     result = default
 
-    if f.get_internal_type() in ("DateField", "DateTimeField"):
+    if f.get_internal_type() == "DateField":
+        result = DateField
+    elif f.get_internal_type() == "DateTimeField":
         result = DateTimeField
     elif f.get_internal_type() in ("BooleanField", "NullBooleanField"):
         result = BooleanField
