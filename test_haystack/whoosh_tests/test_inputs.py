@@ -61,6 +61,15 @@ class WhooshInputTestCase(TestCase):
             autoquery.prepare(self.query_obj), 'panic NOT don\'t "froody dude"'
         )
 
+    def test_autoquery_distinguishes_quoted_and_unquoted_terms(self):
+        self.assertEqual(
+            inputs.AutoQuery('fox "fox"').prepare(self.query_obj), 'fox "fox"'
+        )
+        self.assertEqual(
+            inputs.AutoQuery('-draft "-draft"').prepare(self.query_obj),
+            "NOT draft " + inputs.Exact("-draft", clean=True).prepare(self.query_obj),
+        )
+
     def test_altparser_init(self):
         altparser = inputs.AltParser("dismax")
         self.assertEqual(altparser.parser_name, "dismax")
