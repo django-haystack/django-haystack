@@ -191,10 +191,8 @@ class SearchQuerySet:
                         self._result_cache.pop()
                         continue
                 else:
-                    # No objects were returned -- possible due to SQS nesting such as
-                    # XYZ.objects.filter(id__gt=10) where the amount ignored are
-                    # exactly equal to the ITERATOR_LOAD_PER_QUERY
-                    del self._result_cache[:1]
+                    # Drop a trailing placeholder, not a result from an earlier page.
+                    del self._result_cache[-1:]
                     self._ignored_result_count += 1
                     continue
 
