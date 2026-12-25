@@ -27,6 +27,16 @@ except ImportError:
     )
 
 
+def _get_identifier_field(document, field):
+    # Solr's managed schema can infer multiValued even for a single identifier.
+    value = document[field]
+    if isinstance(value, list):
+        if len(value) != 1:
+            raise ValueError(f"Expected exactly one value for {field}")
+        return value[0]
+    return value
+
+
 class SolrSearchBackend(BaseSearchBackend):
     # Word reserved by Solr for special use.
     RESERVED_WORDS = ("AND", "NOT", "OR", "TO")
@@ -526,7 +536,8 @@ class SolrSearchBackend(BaseSearchBackend):
         indexed_models = unified_index.get_indexed_models()
 
         for raw_result in raw_results.docs:
-            app_label, model_name = raw_result[DJANGO_CT].split(".")
+            content_type = _get_identifier_field(raw_result, DJANGO_CT)
+            app_label, model_name = content_type.split(".")
             additional_fields = {}
             model = haystack_get_model(app_label, model_name)
 
@@ -572,7 +583,7 @@ class SolrSearchBackend(BaseSearchBackend):
                 result = result_class(
                     app_label,
                     model_name,
-                    raw_result[DJANGO_ID],
+                    _get_identifier_field(raw_result, DJANGO_ID),
                     raw_result["score"],
                     **additional_fields,
                 )
