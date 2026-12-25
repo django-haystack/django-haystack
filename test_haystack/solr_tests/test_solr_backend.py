@@ -383,6 +383,37 @@ class SolrSearchBackendTestCase(TestCase):
         self.ui.build(indexes=[self.smmi])
         connections["solr"]._index = self.ui
 
+    def test_multivalued_identifier_fields(self):
+        for content_type, pk in (
+            (["core.mockmodel"], [42]),
+            (["core.mockmodel"], 42),
+            ("core.mockmodel", [42]),
+        ):
+            with self.subTest(content_type=content_type, pk=pk):
+                doc = {
+                    "id": "core.mockmodel.42",
+                    "django_ct": content_type,
+                    "django_id": pk,
+                    "score": 1.0,
+                    "tags": ["one", "two"],
+                }
+                raw = pysolr.Results({"response": {"numFound": 1, "docs": [doc]}})
+                result = self.sb._process_results(raw)["results"][0]
+                self.assertIs(result.model, MockModel)
+                self.assertEqual(result.pk, 42)
+                self.assertEqual(result.tags, ["one", "two"])
+
+    def test_ambiguous_identifier(self):
+        doc = {
+            "id": "core.mockmodel.42",
+            "django_ct": "core.mockmodel",
+            "django_id": [42, 43],
+            "score": 1.0,
+        }
+        raw = pysolr.Results({"response": {"numFound": 1, "docs": [doc]}})
+        with self.assertRaisesRegex(ValueError, "django_id"):
+            self.sb._process_results(raw)
+
     def test_search(self):
         self.sb.update(self.smmi, self.sample_objs)
         self.assertEqual(self.raw_solr.search("*:*").hits, 3)
