@@ -1265,6 +1265,30 @@ class LiveWhooshMultiSearchQuerySetTestCase(WhooshTestCase):
         self.assertEqual(sqs.query.build_query(), "*")
         self.assertEqual(len(sqs), 2)
 
+    def test_or_combines_model_restrictions(self):
+        first = self.sqs.models(MockModel)
+        second = self.sqs.models(AnotherMockModel)
+
+        for combined in (first | second, second | first, first | second | first):
+            self.assertEqual(combined.count(), 25)
+            self.assertEqual(combined.query.models, {MockModel, AnotherMockModel})
+
+        self.assertEqual(first.count(), 23)
+        self.assertEqual(second.count(), 2)
+
+    def test_or_with_unrestricted_models(self):
+        restricted = self.sqs.models(MockModel)
+        for combined in (restricted | self.sqs, self.sqs | restricted):
+            self.assertEqual(combined.count(), 25)
+            self.assertEqual(combined.query.models, set())
+
+    def test_or_does_not_extend_a_filter_to_another_model(self):
+        first = self.sqs.models(MockModel).filter(name="daniel3")
+        second = self.sqs.models(AnotherMockModel).filter(name="missing")
+
+        # Both models contain daniel3, but only the first branch asks for it.
+        self.assertEqual((first | second).count(), first.count())
+
 
 class LiveWhooshMoreLikeThisTestCase(WhooshTestCase):
     fixtures = ["bulk_data.json"]
