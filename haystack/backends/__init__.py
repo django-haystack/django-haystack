@@ -745,10 +745,28 @@ class BaseSearchQuery:
 
         return final_query
 
+    def _has_non_model_filters(self):
+        return bool(
+            self.query_filter
+            or self.narrow_queries
+            or self.within
+            or self.dwithin
+            or self._raw_query is not None
+            or self._more_like_this
+        )
+
     def combine(self, rhs, connector=SQ.AND):
         if connector == SQ.AND:
             self.add_filter(rhs.query_filter)
         elif connector == SQ.OR:
+            # Models apply to the whole search. Only combine them when neither
+            # branch has filters that could match the other branch's models.
+            if not self._has_non_model_filters() and not rhs._has_non_model_filters():
+                if self.models and rhs.models:
+                    self.models.update(rhs.models)
+                else:
+                    # An empty set means all models.
+                    self.models.clear()
             self.add_filter(rhs.query_filter, use_or=True)
 
     # Methods for backends to implement.
