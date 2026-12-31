@@ -597,7 +597,7 @@ class SearchQuerySet:
         the result, exactly like Django's ``ValuesQuerySet``.
         """
         qs = self._clone(klass=ValuesSearchQuerySet)
-        qs._fields.extend(fields)
+        qs._fields = list(fields)
         return qs
 
     def values_list(self, *fields, **kwargs):
@@ -617,7 +617,7 @@ class SearchQuerySet:
             )
 
         qs = self._clone(klass=ValuesListSearchQuerySet)
-        qs._fields.extend(fields)
+        qs._fields = list(fields)
         qs._flat = flat
         return qs
 
