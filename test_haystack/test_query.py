@@ -971,6 +971,23 @@ class SearchQuerySetTestCase(TestCase):
 
 
 class ValuesQuerySetTestCase(SearchQuerySetTestCase):
+    def test_values_does_not_change_an_earlier_projection(self):
+        original = self.msqs.auto_query("test").values("id")
+        sibling = original.all()
+        scores = original.values("score")
+
+        self.assertEqual(set(original[0]), {"id"})
+        self.assertEqual(set(sibling[0]), {"id"})
+        self.assertEqual(set(scores[0]), {"score"})
+
+    def test_values_list_replaces_fields_when_chained(self):
+        results = self.msqs.auto_query("test")
+        ids = results.values_list("id")
+        scores = ids.values_list("score", flat=True)
+
+        self.assertEqual(scores[:3], results.values_list("score", flat=True)[:3])
+        self.assertEqual(ids[:3], results.values_list("id")[:3])
+
     def test_values_sqs(self):
         sqs = self.msqs.auto_query("test").values("id")
         self.assertIsInstance(sqs, ValuesSearchQuerySet)
