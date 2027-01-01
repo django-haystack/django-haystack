@@ -105,30 +105,24 @@ class AutoQuery(BaseInput):
 
     def prepare(self, query_obj):
         query_string = super().prepare(query_obj)
-        exacts = self.exact_match_re.findall(query_string)
-        tokens = []
         query_bits = []
 
-        for rough_token in self.exact_match_re.split(query_string):
-            if not rough_token:
+        # Captured phrases occupy odd positions, even when the same text
+        # occurs elsewhere as an unquoted term.
+        for position, part in enumerate(self.exact_match_re.split(query_string)):
+            if not part:
                 continue
-            elif rough_token not in exacts:
-                # We have something that's not an exact match but may have more
-                # than on word in it.
-                tokens.extend(rough_token.split(" "))
-            else:
-                tokens.append(rough_token)
+            if position % 2:
+                query_bits.append(Exact(part, clean=True).prepare(query_obj))
+                continue
 
-        for token in tokens:
-            if not token:
-                continue
-            if token in exacts:
-                query_bits.append(Exact(token, clean=True).prepare(query_obj))
-            elif token.startswith("-") and len(token) > 1:
-                # This might break Xapian. Check on this.
-                query_bits.append(Not(token[1:]).prepare(query_obj))
-            else:
-                query_bits.append(Clean(token).prepare(query_obj))
+            for token in part.split(" "):
+                if not token:
+                    continue
+                if token.startswith("-") and len(token) > 1:
+                    query_bits.append(Not(token[1:]).prepare(query_obj))
+                else:
+                    query_bits.append(Clean(token).prepare(query_obj))
 
         return " ".join(query_bits)
 
